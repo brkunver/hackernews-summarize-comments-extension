@@ -46,6 +46,13 @@ function getIndentLevel(indentEl: HTMLElement | null): number {
   return Math.min(indent, 20)
 }
 
+function getCommentAuthor(row: HTMLElement): string {
+  const authorEl =
+    row.querySelector<HTMLElement>(".comhead a[href*='user?id=']") ?? row.querySelector<HTMLElement>(".hnuser")
+
+  return authorEl?.innerText.trim() ?? ""
+}
+
 function sampleRandomIndices(total: number, count: number): Set<number> {
   const indices = Array.from({ length: total }, (_, index) => index)
 
@@ -119,39 +126,49 @@ export async function getHNCommentsForLLM(previewOnly = false) {
   const hasDepthLimit = maxDepth > 0
 
   const parsedComments: ParsedComment[] = []
+  let skippedForDepth = 0
+  let unreadableComments = 0
 
   commentRows.forEach((row, index) => {
-    const authorEl = row.querySelector(".hnuser") as HTMLElement | null
-    const textEl = row.querySelector(".commtext") as HTMLElement | null
-    const indentEl = row.querySelector(".ind") as HTMLElement | null
+    const textEl = row.querySelector<HTMLElement>(".commtext")
+    const indentEl = row.querySelector<HTMLElement>(".ind")
 
-    if (authorEl && textEl) {
-      const author = authorEl.innerText.trim()
-      const text = textEl.innerText.trim()
-
-      if (author === "" || text === "") {
-        return
-      }
-
-      const indentLevel = getIndentLevel(indentEl)
-      const depth = indentLevel + 1
-
-      if (hasDepthLimit && depth > maxDepth) {
-        return
-      }
-
-      const indentPrefix = "  ".repeat(indentLevel)
-
-      parsedComments.push({
-        index,
-        text: `${indentPrefix}[${author}]: ${text}`,
-        depth,
-      })
+    if (!textEl) {
+      return
     }
+
+    const text = textEl.innerText.trim()
+
+    if (text === "") {
+      return
+    }
+
+    const indentLevel = getIndentLevel(indentEl)
+    const depth = indentLevel + 1
+
+    if (hasDepthLimit && depth > maxDepth) {
+      skippedForDepth++
+      return
+    }
+
+    const author = getCommentAuthor(row)
+
+    if (author === "") {
+      unreadableComments++
+      return
+    }
+
+    const indentPrefix = "  ".repeat(indentLevel)
+
+    parsedComments.push({
+      index,
+      text: `${indentPrefix}[${author}]: ${text}`,
+      depth,
+    })
   })
 
   if (parsedComments.length === 0) {
-    if (hasDepthLimit) {
+    if (hasDepthLimit && skippedForDepth > 0 && unreadableComments === 0) {
       throw new Error("Comments were found, but none matched the configured maximum depth.")
     }
 
