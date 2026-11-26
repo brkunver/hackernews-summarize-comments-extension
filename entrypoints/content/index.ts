@@ -1,11 +1,9 @@
 import { collectHNComments } from "@@/util/collect-comments"
 import { isHackerNewsSubmissionUrl } from "@@/util/get-comments"
-import "~/assets/tailwind.css"
-import { mountSummarizerUi } from "./ui"
+import { watchSummarizerVisibility } from "./ui"
 
 export default defineContentScript({
   matches: ["https://news.ycombinator.com/*"],
-  cssInjectionMode: "ui",
   main(ctx) {
     console.log("HackerNews Summarize Comments loaded")
 
@@ -32,8 +30,8 @@ export default defineContentScript({
     })
 
     if (isHackerNewsSubmissionUrl(location.href)) {
-      void mountSummarizerUi(ctx).catch(error => {
-        console.warn("Failed to mount the in-page summary panel.", error)
+      void watchSummarizerVisibility(ctx).catch(error => {
+        console.warn("Failed to load the in-page summarizer setting.", error)
       })
     }
   },

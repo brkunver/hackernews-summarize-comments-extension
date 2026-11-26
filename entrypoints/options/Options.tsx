@@ -17,6 +17,7 @@ import {
   streamingStore,
   outputLanguageStore,
   showCommentStatisticsStore,
+  showInPageSummarizerStore,
   type SavedSummaryV2,
 } from "~/util/storage"
 import { DEFAULT_OUTPUT_LANGUAGE, normalizeOutputLanguage } from "~/util/prompt-language"
@@ -57,6 +58,7 @@ export default function Options() {
   const [timeout, setTimeout] = createSignal(DEFAULT_SUMMARY_TIMEOUT_SECONDS)
   const [outputLanguage, setOutputLanguage] = createSignal(DEFAULT_OUTPUT_LANGUAGE)
   const [showCommentStatistics, setShowCommentStatistics] = createSignal(true)
+  const [showInPageSummarizer, setShowInPageSummarizer] = createSignal(true)
   const [streaming, setStreaming] = createSignal(false)
   const [isReady, setIsReady] = createSignal(false)
   const [saveMessage, setSaveMessage] = createSignal("")
@@ -98,6 +100,7 @@ export default function Options() {
     600,
   )
   autoSave.bind("Comment statistics", showCommentStatistics, value => showCommentStatisticsStore.setValue(value))
+  autoSave.bind("In-page summarizer", showInPageSummarizer, value => showInPageSummarizerStore.setValue(value))
   autoSave.bind("Streaming", streaming, value => streamingStore.setValue(value))
   autoSave.bind("Random selection", randomSelection, value => randomCommentSelectionStore.setValue(value))
   autoSave.bind(
@@ -145,6 +148,7 @@ export default function Options() {
       setTimeout(await timeoutStore.getValue())
       setStreaming(await streamingStore.getValue())
       setShowCommentStatistics(await showCommentStatisticsStore.getValue())
+      setShowInPageSummarizer(await showInPageSummarizerStore.getValue())
       setOutputLanguage(normalizeOutputLanguage(await outputLanguageStore.getValue()))
       setCachedSummaries(await savedSummariesStore.getValue())
       setIsReady(true)
@@ -179,6 +183,22 @@ export default function Options() {
         </header>
 
         <fieldset disabled={!isReady()} onFocusOut={autoSave.flush} class="min-w-0 space-y-4">
+          <section class="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+            <label class="flex cursor-pointer items-center gap-2 text-sm font-medium text-zinc-100">
+              <input
+                type="checkbox"
+                checked={showInPageSummarizer()}
+                onChange={event => setShowInPageSummarizer(event.currentTarget.checked)}
+                aria-describedby="showInPageSummarizerHelp"
+                class="h-4 w-4 accent-orange-500"
+              />
+              Show summarizer button on Hacker News
+            </label>
+            <p id="showInPageSummarizerHelp" class="mt-2 text-xs text-zinc-400">
+              Show the button and summary panel on comment pages. You can always summarize from the toolbar icon.
+            </p>
+          </section>
+
           <ApiKeysSection
             apiKeys={apiKeys()}
             onApiKeyInput={(provider, value) => setApiKeys(prev => ({ ...prev, [provider]: value }))}

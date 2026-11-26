@@ -1,10 +1,17 @@
 import { createSignal, onMount, Show } from "solid-js"
 import { render } from "solid-js/web"
 import type { ContentScriptContext } from "#imports"
+import summarizerCss from "~/assets/tailwind.css?inline"
 import SummarizerPanel from "~/components/SummarizerPanel"
 import type { SummarizerSource } from "~/components/summarizer/types"
 import { collectHNComments } from "~/util/collect-comments"
-import { contentUiFontScaleStore, contentUiHeightStore, contentUiOpenStore, contentUiWidthStore } from "~/util/storage"
+import {
+  contentUiFontScaleStore,
+  contentUiHeightStore,
+  contentUiOpenStore,
+  contentUiWidthStore,
+  showInPageSummarizerStore,
+} from "~/util/storage"
 
 const FONT_SCALE_MIN = 0.8
 const FONT_SCALE_MAX = 1.4
@@ -237,19 +244,61 @@ function ContentSummarizer() {
   )
 }
 
-export async function mountSummarizerUi(ctx: ContentScriptContext) {
-  const ui = await createShadowRootUi(ctx, {
+function createSummarizerUi(ctx: ContentScriptContext) {
+  return createShadowRootUi(ctx, {
     name: "hn-summarizer",
     position: "inline",
     anchor: "body",
     isolateEvents: true,
+    css: summarizerCss.replaceAll(":root", ":host"),
     onMount: container => {
-      const unmount = render(() => <ContentSummarizer />, container)
-
-      return unmount
+      container.style.colorScheme = "dark"
+      return render(() => <ContentSummarizer />, container)
     },
     onRemove: unmount => unmount?.(),
   })
+}
 
-  ui.mount()
+export async function watchSummarizerVisibility(ctx: ContentScriptContext) {
+  let enabled = false
+  let settingChanged = false
+  let ui: Awaited<ReturnType<typeof createSummarizerUi>> | undefined
+  let creatingUi = false
+
+  async function updateVisibility(nextEnabled: boolean) {
+    enabled = nextEnabled
+    if (!enabled) {
+      if (ui?.mounted) {
+        ui.remove()
+      }
+      return
+    }
+
+    if (ctx.isInvalid || creatingUi || ui?.mounted) {
+      return
+    }
+
+    creatingUi = true
+    try {
+      ui ??= await createSummarizerUi(ctx)
+      if (enabled && !ctx.isInvalid) {
+        ui.mount()
+      }
+    } catch (error) {
+      console.warn("Failed to mount the in-page summary panel.", error)
+    } finally {
+      creatingUi = false
+    }
+  }
+
+  const unwatch = showInPageSummarizerStore.watch(nextEnabled => {
+    settingChanged = true
+    void updateVisibility(nextEnabled)
+  })
+  ctx.onInvalidated(unwatch)
+
+  const savedEnabled = await showInPageSummarizerStore.getValue()
+  if (!settingChanged) {
+    await updateVisibility(savedEnabled)
+  }
 }

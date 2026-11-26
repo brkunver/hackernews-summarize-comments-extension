@@ -38,6 +38,10 @@ export const showCommentStatisticsStore = storage.defineItem<boolean>("local:sho
   version: 1,
 })
 
+export const showInPageSummarizerStore = storage.defineItem<boolean>("local:showInPageSummarizer", {
+  fallback: true,
+})
+
 /** Remembers whether the in-page summary panel is expanded. */
 export const contentUiOpenStore = storage.defineItem<boolean>("local:contentUiOpen", {
   fallback: true,
